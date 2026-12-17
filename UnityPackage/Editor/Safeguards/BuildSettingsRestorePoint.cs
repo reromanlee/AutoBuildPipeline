@@ -28,6 +28,15 @@ namespace reromanlee.AutoBuildPipeline.Editor
         public string KeyaliasName;
         public bool HasAndroidDebugSymbols;
         public int AndroidDebugSymbols;
+        public bool HasWebGLSettings;
+        public int WebGLCompressionFormat;
+        public bool WebGLDecompressionFallback;
+        public bool StripEngineCode;
+        public int WebGLManagedStrippingLevel;
+        public int WebGLIl2CppCodeGeneration;
+        public int WebGLIl2CppCompilerConfiguration;
+        public int WebGLDebugSymbolMode;
+        public int WebGLExceptionSupport;
 
         /// <summary>
         /// Captures the current settings of the platform and saves them to disk before anything is changed.

@@ -4,7 +4,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
     /// Values that replace project settings for a single build, e.g. from command line arguments.
     /// Empty fields leave the project settings in effect.
     /// </summary>
-    internal sealed class BuildOverrides
+    public sealed class BuildOverrides
     {
         /// <summary>
         /// Root folder of all builds, replacing the Output Folder setting. Relative paths start at the project folder.

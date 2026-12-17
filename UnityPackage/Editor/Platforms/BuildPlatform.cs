@@ -138,6 +138,14 @@ namespace reromanlee.AutoBuildPipeline.Editor
         }
 
         /// <summary>
+        /// Cleans up or finalizes platform output immediately after Unity finishes building the player.
+        /// </summary>
+        public virtual void PostBuild(BuildPlan plan)
+        {
+            // Platforms without post-build output cleanup do nothing.
+        }
+
+        /// <summary>
         /// Puts back the settings captured by <see cref="Capture"/>.
         /// </summary>
         public virtual void Restore(BuildSettingsRestorePoint restorePoint)

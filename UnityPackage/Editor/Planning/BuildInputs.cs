@@ -35,6 +35,14 @@ namespace reromanlee.AutoBuildPipeline.Editor
         public AndroidReleaseFormat AndroidReleaseFormat;
         public AndroidDebugSymbols AndroidReleaseSymbols;
 
+        public WebGLCompressionFormat WebGLReleaseCompression = WebGLCompressionFormat.Brotli;
+        public bool IsWebGLDecompressionFallbackEnabled;
+        public bool IsWebGLReleaseSizeOptimizationEnabled = true;
+        public bool IsWebGLDoNotShipCleanupEnabled = true;
+        public long WebGLInitialBootBudgetBytes;
+        public long WebGLTotalSizeBudgetBytes;
+        public long WebGLHardFailSizeBytes;
+
         /// <summary>
         /// Whether Development Build is checked for the active platform.
         /// </summary>
@@ -78,6 +86,13 @@ namespace reromanlee.AutoBuildPipeline.Editor
                 PreviewLabel = settings.PreviewLabel,
                 AndroidReleaseFormat = settings.AndroidReleaseFormat,
                 AndroidReleaseSymbols = settings.AndroidReleaseSymbols,
+                WebGLReleaseCompression = settings.WebGLReleaseCompression,
+                IsWebGLDecompressionFallbackEnabled = settings.IsWebGLDecompressionFallbackEnabled,
+                IsWebGLReleaseSizeOptimizationEnabled = settings.IsWebGLReleaseSizeOptimizationEnabled,
+                IsWebGLDoNotShipCleanupEnabled = settings.IsWebGLDoNotShipCleanupEnabled,
+                WebGLInitialBootBudgetBytes = settings.WebGLInitialBootBudgetBytes,
+                WebGLTotalSizeBudgetBytes = settings.WebGLTotalSizeBudgetBytes,
+                WebGLHardFailSizeBytes = settings.WebGLHardFailSizeBytes,
                 IsDevelopmentEnabled = EditorUserBuildSettings.development,
                 Timestamp = DateTime.Now,
                 Commit = commit

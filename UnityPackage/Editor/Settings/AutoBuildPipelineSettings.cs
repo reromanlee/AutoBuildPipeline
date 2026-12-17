@@ -4,7 +4,7 @@ using UnityEngine;
 namespace reromanlee.AutoBuildPipeline.Editor
 {
     /// <summary>
-    /// Project-wide build settings, edited in <c>Project Settings ▸ Auto Build Pipeline</c> and stored as text in
+    /// Project-wide build settings, edited in <c>Project Settings &gt; Auto Build Pipeline</c> and stored as text in
     /// <c>ProjectSettings/AutoBuildPipelineSettings.asset</c>, so every machine and CI builds the same way.
     /// Until the page is first changed, the file does not exist and the defaults apply.
     /// </summary>
@@ -52,6 +52,27 @@ namespace reromanlee.AutoBuildPipeline.Editor
 
         [SerializeField]
         private AndroidDebugSymbols _androidReleaseSymbols = AndroidDebugSymbols.Public;
+
+        [SerializeField]
+        private WebGLCompressionFormat _webGLReleaseCompression = WebGLCompressionFormat.Brotli;
+
+        [SerializeField]
+        private bool _isWebGLDecompressionFallbackEnabled;
+
+        [SerializeField]
+        private bool _isWebGLReleaseSizeOptimizationEnabled = true;
+
+        [SerializeField]
+        private bool _isWebGLDoNotShipCleanupEnabled = true;
+
+        [SerializeField]
+        private long _webGLInitialBootBudgetBytes;
+
+        [SerializeField]
+        private long _webGLTotalSizeBudgetBytes;
+
+        [SerializeField]
+        private long _webGLHardFailSizeBytes;
 
         /// <summary>
         /// Root folder of all builds; each platform gets a subfolder, e.g. <c>Builds/Android</c>.
@@ -155,6 +176,174 @@ namespace reromanlee.AutoBuildPipeline.Editor
             get
             {
                 return _androidReleaseSymbols;
+            }
+        }
+
+        /// <summary>
+        /// Compression format applied during WebGL release builds and restored afterwards.
+        /// Previews leave the editor setting unchanged.
+        /// </summary>
+        public WebGLCompressionFormat WebGLReleaseCompression
+        {
+            get
+            {
+                return _webGLReleaseCompression;
+            }
+        }
+
+        /// <summary>
+        /// Whether Unity embeds a JavaScript decompression fallback during WebGL release builds.
+        /// Disabled by default so Brotli or Gzip sites serve pre-compressed files directly.
+        /// </summary>
+        public bool IsWebGLDecompressionFallbackEnabled
+        {
+            get
+            {
+                return _isWebGLDecompressionFallbackEnabled;
+            }
+        }
+
+        /// <summary>
+        /// Whether WebGL release builds enable engine code stripping, High managed stripping,
+        /// IL2CPP OptimizeSize + Master configuration, debug symbols off, and explicit-only exceptions,
+        /// restoring the project settings afterwards.
+        /// </summary>
+        public bool IsWebGLReleaseSizeOptimizationEnabled
+        {
+            get
+            {
+                return _isWebGLReleaseSizeOptimizationEnabled;
+            }
+        }
+
+        /// <summary>
+        /// Whether <c>*_DoNotShip</c> directories inside the built WebGL output folder are deleted after release builds.
+        /// </summary>
+        public bool IsWebGLDoNotShipCleanupEnabled
+        {
+            get
+            {
+                return _isWebGLDoNotShipCleanupEnabled;
+            }
+        }
+
+        /// <summary>
+        /// Optional soft target in bytes for initial WebGL boot files (<c>Build/</c>, <c>index.html</c>, <c>TemplateData/</c>);
+        /// <c>0</c> disables the check.
+        /// </summary>
+        public long WebGLInitialBootBudgetBytes
+        {
+            get
+            {
+                return _webGLInitialBootBudgetBytes > 0L ? _webGLInitialBootBudgetBytes : 0L;
+            }
+        }
+
+        /// <summary>
+        /// Optional soft target in bytes for the entire WebGL output folder including <c>StreamingAssets/</c>;
+        /// <c>0</c> disables the check.
+        /// </summary>
+        public long WebGLTotalSizeBudgetBytes
+        {
+            get
+            {
+                return _webGLTotalSizeBudgetBytes > 0L ? _webGLTotalSizeBudgetBytes : 0L;
+            }
+        }
+
+        /// <summary>
+        /// Optional hard cap in bytes for the entire WebGL output folder; <c>0</c> disables the cap.
+        /// Exceeding a positive cap fails the WebGL build with <c>BuildFailedException</c>.
+        /// </summary>
+        public long WebGLHardFailSizeBytes
+        {
+            get
+            {
+                return _webGLHardFailSizeBytes > 0L ? _webGLHardFailSizeBytes : 0L;
+            }
+        }
+
+        /// <summary>
+        /// Sets the compression format used for WebGL release builds.
+        /// </summary>
+        public void SetWebGLReleaseCompression(WebGLCompressionFormat compression, bool isSaved = true)
+        {
+            _webGLReleaseCompression = compression;
+            if (isSaved)
+            {
+                Save(true);
+            }
+        }
+
+        /// <summary>
+        /// Sets whether WebGL release builds enable Unity's JavaScript decompression fallback.
+        /// </summary>
+        public void SetWebGLDecompressionFallbackEnabled(bool isEnabled, bool isSaved = true)
+        {
+            _isWebGLDecompressionFallbackEnabled = isEnabled;
+            if (isSaved)
+            {
+                Save(true);
+            }
+        }
+
+        /// <summary>
+        /// Sets whether WebGL release builds apply stripping, IL2CPP OptimizeSize + Master, and symbol/exception size optimizations.
+        /// </summary>
+        public void SetWebGLReleaseSizeOptimizationEnabled(bool isEnabled, bool isSaved = true)
+        {
+            _isWebGLReleaseSizeOptimizationEnabled = isEnabled;
+            if (isSaved)
+            {
+                Save(true);
+            }
+        }
+
+        /// <summary>
+        /// Sets whether WebGL release builds remove <c>*_DoNotShip</c> folders from the built site directory.
+        /// </summary>
+        public void SetWebGLDoNotShipCleanupEnabled(bool isEnabled, bool isSaved = true)
+        {
+            _isWebGLDoNotShipCleanupEnabled = isEnabled;
+            if (isSaved)
+            {
+                Save(true);
+            }
+        }
+
+        /// <summary>
+        /// Sets the optional initial WebGL boot size budget in bytes (<c>0</c> disables the budget).
+        /// </summary>
+        public void SetWebGLInitialBootBudgetBytes(long budgetBytes, bool isSaved = true)
+        {
+            _webGLInitialBootBudgetBytes = budgetBytes > 0L ? budgetBytes : 0L;
+            if (isSaved)
+            {
+                Save(true);
+            }
+        }
+
+        /// <summary>
+        /// Sets the optional total WebGL output size budget in bytes (<c>0</c> disables the budget).
+        /// </summary>
+        public void SetWebGLTotalSizeBudgetBytes(long budgetBytes, bool isSaved = true)
+        {
+            _webGLTotalSizeBudgetBytes = budgetBytes > 0L ? budgetBytes : 0L;
+            if (isSaved)
+            {
+                Save(true);
+            }
+        }
+
+        /// <summary>
+        /// Sets the optional hard-fail WebGL total size limit in bytes (<c>0</c> disables hard failure).
+        /// </summary>
+        public void SetWebGLHardFailSizeBytes(long hardFailBytes, bool isSaved = true)
+        {
+            _webGLHardFailSizeBytes = hardFailBytes > 0L ? hardFailBytes : 0L;
+            if (isSaved)
+            {
+                Save(true);
             }
         }
 

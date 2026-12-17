@@ -36,6 +36,13 @@ namespace reromanlee.AutoBuildPipeline.Editor
                 BuildNumber = hasBuildNumber ? ResolveBuildNumber(platform, request, inputs.CurrentBuildNumber, overrides.BuildNumber) : 0,
                 IsDevelopment = !request.IsRelease && inputs.IsDevelopmentEnabled,
                 AndroidReleaseSymbols = inputs.AndroidReleaseSymbols,
+                WebGLReleaseCompression = inputs.WebGLReleaseCompression,
+                IsWebGLDecompressionFallbackEnabled = inputs.IsWebGLDecompressionFallbackEnabled,
+                IsWebGLReleaseSizeOptimizationEnabled = inputs.IsWebGLReleaseSizeOptimizationEnabled,
+                IsWebGLDoNotShipCleanupEnabled = inputs.IsWebGLDoNotShipCleanupEnabled,
+                WebGLInitialBootBudgetBytes = inputs.WebGLInitialBootBudgetBytes,
+                WebGLTotalSizeBudgetBytes = inputs.WebGLTotalSizeBudgetBytes,
+                WebGLHardFailSizeBytes = inputs.WebGLHardFailSizeBytes,
                 Commit = inputs.Commit,
                 ProductName = inputs.ProductName,
                 ApplicationIdentifier = inputs.ApplicationIdentifier
@@ -59,7 +66,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
 
             if (!ApplicationVersion.TryParse(currentVersion, out ApplicationVersion version))
             {
-                throw new BuildFailedException($"The version '{currentVersion}' in Player Settings is not in the 'major.minor.patch' format. Set it to a version such as 1.0.0 in Player Settings ▸ Other Settings.");
+                throw new BuildFailedException($"The version '{currentVersion}' in Player Settings is not in the 'major.minor.patch' format. Set it to a version such as 1.0.0 in Player Settings > Other Settings.");
             }
 
             try
@@ -81,7 +88,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
 
             if (!PreviewVersion.IsValidLabel(previewLabel))
             {
-                throw new BuildFailedException($"The preview label '{previewLabel}' must consist of letters, digits, hyphens and dots, e.g. dev or beta.2. Change it in Project Settings ▸ Auto Build Pipeline.");
+                throw new BuildFailedException($"The preview label '{previewLabel}' must consist of letters, digits, hyphens and dots, e.g. dev or beta.2. Change it in Project Settings > Auto Build Pipeline.");
             }
 
             return previewLabel;
@@ -213,7 +220,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
                     string releaseFolder = BuildNamePattern.FormatReleaseFolder(releasePattern, releaseTokens);
                     if (string.Equals(previewFolder, releaseFolder, StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new BuildFailedException($"The preview folder '{previewFolder}' matches a release folder. Change the Preview Label or folder patterns in Project Settings ▸ Auto Build Pipeline.");
+                        throw new BuildFailedException($"The preview folder '{previewFolder}' matches a release folder. Change the Preview Label or folder patterns in Project Settings > Auto Build Pipeline.");
                     }
                 }
             }
