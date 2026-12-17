@@ -1,8 +1,8 @@
 {
   "name": "com.reromanlee.autobuildpipeline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "displayName": "AutoBuildPipeline",
-  "description": "One-click release and preview builds from a Build menu for Android, WebGL and Standalone. Versions and build numbers are incremented automatically, Android builds are signed with passwords kept in the operating system's credential vault, temporary settings are restored even after a crash, and every build gets a build-info.json. A single command line entry point serves CI and understands GameCI's arguments.",
+  "description": "One-click release and preview builds from a Build menu for Android, WebGL and Standalone. Versions and build numbers are incremented automatically, Android builds are signed with passwords kept in the operating system's credential vault, WebGL releases apply Brotli and IL2CPP size optimizations with build-size-report.json byte-budget analysis, temporary settings are restored even after a crash, and every build gets a build-info.json.",
   "unity": "2021.3",
   "license": "MIT",
   "documentationUrl": "https://github.com/reromanlee/AutoBuildPipeline#readme",

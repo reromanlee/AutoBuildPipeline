@@ -1,0 +1,2 @@
+# AutoBuildPipeline supports and tests Unity 2021.3 LTS in CI alongside 2022.3 LTS and Unity 6.
+package.json:unity-version
