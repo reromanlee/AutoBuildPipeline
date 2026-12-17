@@ -1,3 +1,5 @@
+using UnityEditor;
+
 namespace reromanlee.AutoBuildPipeline.Editor
 {
     /// <summary>
@@ -41,6 +43,14 @@ namespace reromanlee.AutoBuildPipeline.Editor
         public bool IsDevelopment;
         public bool IsAppBundle;
         public AndroidDebugSymbols AndroidReleaseSymbols;
+
+        public WebGLCompressionFormat WebGLReleaseCompression = WebGLCompressionFormat.Brotli;
+        public bool IsWebGLDecompressionFallbackEnabled;
+        public bool IsWebGLReleaseSizeOptimizationEnabled = true;
+        public bool IsWebGLDoNotShipCleanupEnabled = true;
+        public long WebGLInitialBootBudgetBytes;
+        public long WebGLTotalSizeBudgetBytes;
+        public long WebGLHardFailSizeBytes;
 
         /// <summary>
         /// Folder the package owns for this build, which is replaced as a whole, or null for an exact player location.
