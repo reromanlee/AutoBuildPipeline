@@ -28,6 +28,8 @@ namespace reromanlee.AutoBuildPipeline.Editor
     /// </example>
     public static class AutoBuilder
     {
+        private const double BytesPerMegabyte = 1024d * 1024d;
+
 #if UNITY_6000_0_OR_NEWER
         internal const string BuildWindowName = "Build Profiles";
 #else
@@ -65,14 +67,15 @@ namespace reromanlee.AutoBuildPipeline.Editor
         }
 
         /// <inheritdoc cref="Build(in BuildRequest)"/>
-        /// <param name="overrides">Values that replace project settings for this build, e.g. from the command line.</param>
-        internal static BuildReport Build(in BuildRequest request, BuildOverrides overrides)
+        /// <param name="overrides">Values that replace project settings for this build, e.g. from the command line or custom build tools.</param>
+        public static BuildReport Build(in BuildRequest request, BuildOverrides overrides)
         {
+            BuildOverrides resolvedOverrides = overrides ?? new BuildOverrides();
             BuildPlatform platform = EnsureReadyToBuild();
-            bool isUnattended = overrides.IsUnattended || Application.isBatchMode;
-            BuildPlan plan = BuildPlanner.Create(platform, request, overrides, BuildInputs.Capture(platform));
+            bool isUnattended = resolvedOverrides.IsUnattended || Application.isBatchMode;
+            BuildPlan plan = BuildPlanner.Create(platform, request, resolvedOverrides, BuildInputs.Capture(platform));
 
-            if (!isUnattended && request.IsRelease && AutoBuildPipelineSettings.instance.IsReleaseConfirmationEnabled && !ConfirmRelease(plan, overrides))
+            if (!isUnattended && request.IsRelease && AutoBuildPipelineSettings.instance.IsReleaseConfirmationEnabled && !ConfirmRelease(plan, resolvedOverrides))
             {
                 return null;
             }
@@ -86,12 +89,15 @@ namespace reromanlee.AutoBuildPipeline.Editor
             BuildFolderBackup backup = plan.BuildFolder != null ? BuildFolderBackup.Create(plan.BuildFolder) : default;
             BuildSettingsRestorePoint restorePoint = BuildSettingsRestorePoint.Create(platform);
             BuildReport report = null;
+            BuildSizeReportData sizeReport = null;
+            long measuredSizeBytes = 0L;
+            string hardFailMessage = null;
             bool isSucceeded = false;
             try
             {
                 CurrentBuild = new BuildContext(plan, isUnattended);
                 CreateParentFolder(plan.PlayerLocation);
-                if (!platform.TryPrepare(plan, overrides))
+                if (!platform.TryPrepare(plan, resolvedOverrides))
                 {
                     BuildLog.Info("Build cancelled.");
                     return null;
@@ -106,7 +112,40 @@ namespace reromanlee.AutoBuildPipeline.Editor
                 EditorUserBuildSettings.development = plan.IsDevelopment;
 
                 report = RunBuildPipeline(plan, isUnattended);
-                isSucceeded = IsSucceeded(report, plan);
+                if (IsSucceeded(report, plan))
+                {
+                    platform.PostBuild(plan);
+                    if (Directory.Exists(plan.PlayerLocation))
+                    {
+                        bool isWebGL = plan.Platform.Target == BuildTarget.WebGL;
+                        sizeReport = BuildSizeAnalyzer.AnalyzeDirectory(
+                            plan.PlayerLocation,
+                            isWebGL ? plan.WebGLInitialBootBudgetBytes : 0L,
+                            isWebGL ? plan.WebGLTotalSizeBudgetBytes : 0L,
+                            isWebGL ? plan.WebGLHardFailSizeBytes : 0L);
+                        measuredSizeBytes = sizeReport.TotalSizeBytes;
+
+                        if (isWebGL)
+                        {
+                            LogWebGLBudgetWarnings(sizeReport);
+                            if (!sizeReport.IsWithinHardFailLimit)
+                            {
+                                if (plan.BuildFolder == null)
+                                {
+                                    BuildSizeReportFile.TryWriteForPlayer(sizeReport, plan.PlayerLocation);
+                                }
+
+                                hardFailMessage = BuildSizeAnalyzer.FormatHardFailMessage(sizeReport);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        measuredSizeBytes = (long)report.summary.totalSize;
+                    }
+
+                    isSucceeded = hardFailMessage == null;
+                }
             }
             finally
             {
@@ -122,15 +161,52 @@ namespace reromanlee.AutoBuildPipeline.Editor
                 return report;
             }
 
+            if (hardFailMessage != null)
+            {
+                throw new BuildFailedException(hardFailMessage);
+            }
+
             if (!isSucceeded)
             {
                 throw new BuildFailedException(GetFailureMessage(report, plan));
             }
 
-            string buildInfoPath = BuildInfoFile.Write(BuildInfoFile.Create(plan, DateTime.UtcNow, (long)report.summary.totalSize), plan.PlayerLocation);
+            string buildInfoPath = BuildInfoFile.Write(BuildInfoFile.Create(plan, DateTime.UtcNow, measuredSizeBytes), plan.PlayerLocation);
+            if (sizeReport != null)
+            {
+                BuildSizeReportFile.TryWriteForPlayer(sizeReport, plan.PlayerLocation);
+            }
+
             GitHubActionsOutput.Write(plan, buildInfoPath);
-            LogSuccess(report, plan);
+            LogSuccess(report, plan, measuredSizeBytes);
             return report;
+        }
+
+        private static void LogWebGLBudgetWarnings(BuildSizeReportData sizeReport)
+        {
+            if (!sizeReport.IsWithinInitialBootBudget)
+            {
+                BuildLog.Warning(
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "WebGL initial boot size {0} B ({1:F2} MiB) exceeds configured budget {2} B ({3:F2} MiB).",
+                        sizeReport.InitialBootBytes,
+                        sizeReport.InitialBootBytes / BytesPerMegabyte,
+                        sizeReport.InitialBootBudgetBytes,
+                        sizeReport.InitialBootBudgetBytes / BytesPerMegabyte));
+            }
+
+            if (!sizeReport.IsWithinTotalSizeBudget)
+            {
+                BuildLog.Warning(
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "WebGL total build size {0} B ({1:F2} MiB) exceeds configured budget {2} B ({3:F2} MiB).",
+                        sizeReport.TotalSizeBytes,
+                        sizeReport.TotalSizeBytes / BytesPerMegabyte,
+                        sizeReport.TotalSizeBudgetBytes,
+                        sizeReport.TotalSizeBudgetBytes / BytesPerMegabyte));
+            }
         }
 
         /// <exception cref="BuildFailedException">The editor is busy or the active platform is not supported.</exception>
@@ -164,7 +240,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
         {
             string message = plan.Request.VersionIncrement == VersionIncrement.None
                 ? $"{plan.Platform.DisplayName} release {plan.DisplayVersion}?\n\nThe version stays unchanged."
-                : $"{plan.Platform.DisplayName} release {plan.DisplayCurrentVersion} → {plan.DisplayVersion}?\n\nThe new version is saved when the build succeeds.";
+                : $"{plan.Platform.DisplayName} release {plan.DisplayCurrentVersion} -> {plan.DisplayVersion}?\n\nThe new version is saved when the build succeeds.";
 
             bool isUnsignedAndroid = plan.Platform is AndroidPlatform &&
                                      !PlayerSettings.Android.useCustomKeystore &&
@@ -215,7 +291,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
             BuildProfile activeProfile = BuildProfile.GetActiveBuildProfile();
             if (activeProfile != null)
             {
-                BuildPlayerWithProfileOptions profileOptions = new()
+                BuildPlayerWithProfileOptions profileOptions = new BuildPlayerWithProfileOptions
                 {
                     buildProfile = activeProfile,
                     locationPathName = plan.PlayerLocation,
@@ -226,7 +302,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
             }
 #endif
 
-            BuildPlayerOptions playerOptions = new()
+            BuildPlayerOptions playerOptions = new BuildPlayerOptions
             {
                 scenes = GetEnabledScenePaths(),
                 target = plan.Platform.Target,
@@ -276,7 +352,7 @@ namespace reromanlee.AutoBuildPipeline.Editor
         private static string[] GetEnabledScenePaths()
         {
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
-            List<string> scenePaths = new(scenes.Length);
+            List<string> scenePaths = new List<string>(scenes.Length);
             foreach (EditorBuildSettingsScene scene in scenes)
             {
                 if (scene.enabled && !string.IsNullOrEmpty(scene.path))
@@ -315,16 +391,16 @@ namespace reromanlee.AutoBuildPipeline.Editor
             string message = $"{plan.Platform.DisplayName} build {plan.DisplayVersion} failed with {report.summary.totalErrors} error(s); see the Console for details.";
             if (plan.Platform is AndroidPlatform && PlayerSettings.Android.useCustomKeystore)
             {
-                message += " If signing failed, update the passwords with Build ▸ Keystore Passwords.";
+                message += " If signing failed, update the passwords with Build > Keystore Passwords.";
             }
 
             return message;
         }
 
-        private static void LogSuccess(BuildReport report, BuildPlan plan)
+        private static void LogSuccess(BuildReport report, BuildPlan plan, long sizeInBytes)
         {
             BuildSummary summary = report.summary;
-            double sizeInMegabytes = summary.totalSize / (1024d * 1024d);
+            double sizeInMegabytes = sizeInBytes / BytesPerMegabyte;
             string duration = summary.totalTime.ToString(@"mm\:ss", CultureInfo.InvariantCulture);
             BuildLog.Info($"Built {plan.Platform.DisplayName} {plan.DisplayVersion} in {duration}, {sizeInMegabytes.ToString("0.0", CultureInfo.InvariantCulture)} MB: {plan.PlayerLocation}");
         }
